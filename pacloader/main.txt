@@ -16,21 +16,6 @@ pacloader.allholos = {}
 require('classes/model.txt')
 require('classes/clip.txt')
 
-function net.writeCompressedString(s)
-    local comp = bit.compress(s)
-    local bytes = #comp 
-    
-    net.writeUInt(bytes, 16)
-    net.writeData(comp, bytes)
-end
-
-function net.readCompressedString()
-    local bytes = net.readUInt(16)
-    local comp = net.readData(bytes)
-    
-    return bit.decompress(comp)
-end
-
 function pacloader:loadfile(filename)
     if CLIENT then
         if player() != owner() then return end
@@ -59,7 +44,7 @@ function pacloader:loadfile(filename)
                         print('loading cache file: '..self.default_path..'cache/'..checksum..'.json')
                     end
                     net.start('pacloader_sendFile')
-                        net.writeCompressedString(filedata)
+                        net.writeStream(filedata)
                         net.writeString(filename)
                     net.send()
                 else
@@ -71,7 +56,7 @@ function pacloader:loadfile(filename)
                         print('writing cache file: '..self.default_path..'cache/'..checksum..'.json')
                     end
                     net.start('pacloader_sendFile')
-                        net.writeCompressedString(filedata)
+                        net.writeStream(filedata)
                         net.writeString(filename)
                     net.send()
                 end
@@ -208,17 +193,34 @@ function pacloader:getPartsInGroup(pac_tbl, groupName)
     return listOfparts
 end
 
+
 hook.add('Net', 'pacloader_net', function(name, len, ply)
     if SERVER then
         if name == 'pacloader_sendFile' then -- handle file data 
-            local data = net.readCompressedString()
+            local data_temp = nil
+            --local data = net.readCompressedString()
+            net.readStream(function(data)
+                data_temp = data
+            end)
+            
             local filename = net.readString()
             
-            if pacloader.debug_prints then
-                print('recived data for: '..filename)
-            end
+            timer.create('dly_data', 1, 0, function()
+                if data_temp != nil then
+                    if pacloader.debug_prints then
+                        print('recived data for: '..filename)
+                    end
+                    
+                    
+                    pacloader.LoadedPacs[filename] = json.decode(data_temp)
+                    
+                    if timer.exists('dly_data') then
+                       timer.remove('dly_data') 
+                    end
+                end
+                
+            end)
             
-            pacloader.LoadedPacs[filename] = json.decode(data)
         end
     end
     
