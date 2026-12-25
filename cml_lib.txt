@@ -53,7 +53,7 @@ hook.add('Net', 'CML_NET', function(name, len, ply)
                     end
                     
                     http.get(dt.URL, function(obj)
-                        local meshTables, _ = mesh.parseObj(obj, false, true)
+                        local meshTables, _ = mesh.parseObj(obj, true, true)
                         table.clearKeys(meshTables)
                         
                         local newMeshTable = {}
@@ -61,7 +61,7 @@ hook.add('Net', 'CML_NET', function(name, len, ply)
                             table.add(newMeshTable, meshTables[k])
                         end
                         
-                        local Mesh = mesh.createFromTable(newMeshTable, false)
+                        local Mesh = mesh.createFromTable(newMeshTable, true)
                         CML.ModelCache[dt.ID] = Mesh
                         
                         entity(dt.ENT):setMesh(Mesh)
