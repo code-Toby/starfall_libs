@@ -1,0 +1,77 @@
+--@name CustomModelLoader Lib
+--@author {toby}
+--@shared
+
+local CML = {}
+CML.HTTP_LIMIT = 0
+CML.ModelCache = {}
+CML.ModelQueue = {}
+
+function CML:loadModel(ent, url)
+    if SERVER then
+        local NewUrl = url
+        
+        if string.startsWith(url, 'https://www.dropbox.com/') then
+            NewUrl = http.urlDropboxToRaw(url)
+        elseif string.startsWith(url, 'https://drive.google.com/') then
+            NewUrl = http.urlGoogleDriveToRaw(url)
+        end
+        
+        ent:setModel('models/pac/default.mdl')
+        
+        table.insert(CML.ModelQueue, {['ENT']=ent:entIndex(), ['URL']=NewUrl, ['ID']=bit.sha256(NewUrl)})
+        
+        timer.create('CML_NET_DLY', 1, 1, function()
+            net.start('CML_LOADMODEL')
+                net.writeTable(CML.ModelQueue)
+            net.send()
+        end)
+    end
+end
+
+hook.add('Net', 'CML_NET', function(name, len, ply)
+    if CLIENT then
+        if name == 'CML_LOADMODEL' then
+            CML.ModelQueue = net.readTable()
+            for _, Data in pairs(CML.ModelQueue) do
+                -- process meshes and cache them
+                coroutine.wrap(function(dt)
+                    local co = coroutine.running()
+                    local co_id = table.address(co)
+                    
+                    if http.getActiveRequests() >= http.getMaximumRequests() or chip():getQuotaAverage()<(chip():getQuotaMax()/2) then
+                        timer.create(co_id, 0.5, 0, function()
+                            if http.canRequest() then
+                                coroutine.resume(co)
+                            end
+                        end)
+                        coroutine.wait(1)
+                        
+                        if timer.exists(co_id) then
+                            timer.remove(co_id)
+                        end
+                    end
+                    
+                    http.get(dt.URL, function(obj)
+                        local meshTables, _ = mesh.parseObj(obj, false, true)
+                        table.clearKeys(meshTables)
+                        
+                        local newMeshTable = {}
+                        for k, v in pairs(meshTables) do
+                            table.add(newMeshTable, meshTables[k])
+                        end
+                        
+                        local Mesh = mesh.createFromTable(newMeshTable, false)
+                        CML.ModelCache[dt.ID] = Mesh
+                        
+                        entity(dt.ENT):setMesh(Mesh)
+                        entity(dt.ENT):setRenderBounds(Vector(-20000000),Vector(20000000))
+                    end)                
+                end)(Data)
+            end
+        end
+    end
+end)
+
+
+return CML
