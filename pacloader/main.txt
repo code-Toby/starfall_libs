@@ -2,6 +2,8 @@
 --@author {toby}
 --@shared
 
+--@include functions/cml_lib.txt
+
 --@include classes/model.txt
 --@include classes/clip.txt
 
@@ -12,6 +14,8 @@ pacloader.LoadedPacs = {}
 
 pacloader.tempholograms = {}
 pacloader.allholos = {}
+
+pacloader.CML = require('functions/cml_lib.txt')
 
 require('classes/model.txt')
 require('classes/clip.txt')
@@ -94,7 +98,6 @@ function pacloader:CREATEPART(data, group, parent, scale, onCompleted)
         elseif v['self']['ClassName'] == 'model2' then
             
             local part = self:CREATE_MODEL_PART(v['self'], parent, scale)
-            
             table.insert(self.allholos, part)
             
             if string.len(v['self']['Name']) > 0 then
