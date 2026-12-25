@@ -54,6 +54,11 @@ function pacloader:CREATE_MODEL_PART(DATA, PARENT, SCALE)
     if game.modelExists(DATA['Model']) then
         part:setModel(DATA['Model'])
     end
+    
+    if string.startsWith(DATA['Model'], 'http') then
+        pacloader.CML:loadModel(part, DATA['Model'])
+    end
+    
     part:setSkin(DATA['Skin'])
     part:suppressEngineLighting(DATA['NoLighting'])
     
@@ -67,6 +72,7 @@ function pacloader:CREATE_MODEL_PART(DATA, PARENT, SCALE)
     local A = DATA['Alpha'] * 255
     part:setColor(Color(R,G,B,A))
 
+    
     
     return part
 end
